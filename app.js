@@ -37,7 +37,15 @@ document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? 
 /* ===== 3D ===== 動いたときだけ描き直す */
 const $ = id => document.getElementById(id);
 const stage = $('stage'), sheet = $('sheet');
-const T = THREE, gl = new T.WebGLRenderer({canvas: $('gl'), antialias: true, alpha: true, preserveDrawingBuffer: true});
+const T = THREE;
+let gl;
+try { gl = new T.WebGLRenderer({canvas: $('gl'), antialias: true, alpha: true, preserveDrawingBuffer: true}); }
+catch (e) {
+  /* 3Dを表示できない端末では、真っ暗のままにせず理由を出す */
+  stage.style.cssText = 'width:100%;height:100%;--u:5px';
+  $('cards').textContent = 'この端末のブラウザでは、3Dの車を表示できません。Chromeを最新版にして、開き直してください。';
+  throw e;
+}
 gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setClearColor(0, 0);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .5, 60), ray = new T.Raycaster();
 const HOME = {az: .72, el: .36, zoom: 1}, view = {...HOME};
