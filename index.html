@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>くるまぬりえ</title>
+<meta name="claude:search" content="A Japanese 3D coloring game for young children. Turn a toy-like 3D car with a finger, pick one of 16 colors and tap a part to fill it. This trial has a sports car and a city bus, each split into dozens of white parts with black outlines, with undo, clear, zoom and autosave.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#2d313c">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--road:#2d313c;--road2:#3b404e;--ink:#22252e;--paper:#fff;--red:#ee3b2f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:light;background:var(--road);color:#fff;font:800 16px/1.2 "Hiragino Maru Gothic ProN","Rounded Mplus 1c","Noto Sans JP","Noto Sans CJK JP",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer;touch-action:none}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+/* #stage は常に横長。縦に持ったときはスクリプトが90度回す */
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:flex}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<style>
+#pick{flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*4);padding:calc(var(--u)*4)}
+#pick h1{margin:0;font-size:calc(var(--u)*8);line-height:1.05}
+#cards{display:flex;gap:calc(var(--u)*4);width:100%;justify-content:center}
+#cards button{background:var(--paper);color:var(--ink);border-radius:calc(var(--u)*4);padding:calc(var(--u)*3);width:min(46%,calc(var(--u)*82));font-size:calc(var(--u)*5.5);box-shadow:0 calc(var(--u)*1.4) 0 #15171d}
+#cards button:active{transform:translateY(calc(var(--u)*1));box-shadow:0 calc(var(--u)*.4) 0 #15171d}
+#cards canvas{display:block;width:100%;height:auto;margin-bottom:calc(var(--u)*1);pointer-events:none}
+</style>
+<section class="view on" id="pick">
+  <h1>くるまを えらぼう</h1>
+  <div id="cards"></div>
+</section>
+
+<style>
+#paint{gap:calc(var(--u)*2);padding:calc(var(--u)*2)}
+#tools{display:flex;flex-direction:column;gap:calc(var(--u)*2);width:calc(var(--u)*19);flex:none}
+#tools button{flex:1;max-height:calc(var(--u)*24);background:var(--road2);border-radius:calc(var(--u)*3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1);font-size:max(10px,calc(var(--u)*2.9));position:relative;overflow:hidden}
+#tools button:active{background:#505667}
+#tools button:disabled{opacity:.38}
+#tools svg{width:calc(var(--u)*9);height:calc(var(--u)*9);fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;position:relative}
+#tools span{position:relative}
+#clear::before{content:"";position:absolute;inset:0;background:var(--red);transform:scaleY(0);transform-origin:bottom}
+#clear.hold::before{transform:scaleY(1);transition:transform 1s linear}
+#sound[aria-pressed=false] .wave{display:none}
+#sound[aria-pressed=true] .mute{display:none}
+#sheet{flex:1;background:linear-gradient(#fff 45%,#dfe4ec);border-radius:calc(var(--u)*3);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;cursor:pointer}
+#sheet canvas{position:absolute;inset:0;width:100%;height:100%}
+#sheet button{position:absolute;bottom:calc(var(--u)*2.500);width:calc(var(--u)*15);height:calc(var(--u)*15);border-radius:50%;background:var(--road2);display:grid;place-items:center}
+#sheet button:active{background:#505667}
+#sheet button svg{width:62%;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#turnL{left:calc(var(--u)*2.500)}#turnR{right:calc(var(--u)*2.500)}
+#hint{position:absolute;top:calc(var(--u)*3);left:50%;transform:translateX(-50%);background:var(--road2);border-radius:99px;padding:calc(var(--u)*2) calc(var(--u)*4);font-size:max(12px,calc(var(--u)*3.6));white-space:nowrap;pointer-events:none}
+#hint.off{display:none}
+#sheet i{position:absolute;width:calc(var(--u)*9);height:calc(var(--u)*9);margin:calc(var(--u)*-4.5);border-radius:50%;border:calc(var(--u)*.9) solid;pointer-events:none;animation:pop .35s ease-out forwards}
+@keyframes pop{from{transform:scale(.3);opacity:1}to{transform:scale(1.7);opacity:0}}
+#pots{flex:none;display:grid;grid-template-columns:repeat(2,calc(var(--u)*11));grid-template-rows:repeat(8,minmax(0,1fr));place-items:center;gap:0 calc(var(--u)*1.5);width:calc(var(--u)*25);background:var(--road2);border-radius:calc(var(--u)*3);padding:calc(var(--u)*.8)}
+#pots button{width:100%;height:100%;display:grid;place-items:center}
+#pots b{display:block;width:calc(var(--u)*8.6);height:calc(var(--u)*8.6);border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 calc(var(--u)*.4) #ffffff59;transition:transform .12s}
+#pots [aria-pressed=true] b{transform:scale(1.2);box-shadow:0 0 0 calc(var(--u)*.7) var(--road2),0 0 0 calc(var(--u)*1.5) #fff}
+</style>
+<section class="view" id="paint">
+  <div id="tools">
+    <button id="back"><svg viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M4 12h17"/></svg><span>くるま</span></button>
+    <button id="undo"><svg viewBox="0 0 24 24"><path d="M8 4L3 9l5 5M4 9h10a6 6 0 010 12H9"/></svg><span>ひとつもどす</span></button>
+    <button id="clear"><svg viewBox="0 0 24 24"><path d="M6 2.500h8l5 5v14H6zM14 2.500v5h5"/></svg><span>ながおしで</span><span>まっさら</span></button>
+    <button id="sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/><path class="wave" d="M16 9a4 4 0 010 6M18.500 6a8 8 0 010 12"/><path class="mute" d="M16 9l6 6M22 9l-6 6"/></svg><span>おと</span></button>
+  </div>
+  <div id="sheet">
+    <canvas id="gl" aria-label="くるま"></canvas>
+    <button id="turnL" aria-label="ひだりに まわす"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+    <button id="turnR" aria-label="みぎに まわす"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+    <div id="hint">ゆびで まわせるよ</div>
+  </div>
+  <div id="pots"></div>
+</section>
+</div>
+
+<script src="three.min.js"></script>
+<script src="cars.js"></script>
+<script src="build.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
