@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>くるまぬりえ</title>
-<meta name="claude:search" content="A Japanese 3D coloring game for young children. Turn a toy-like 3D car with a finger, pick one of 16 colors and tap a part to fill it. This trial has a sports car and a city bus, each split into dozens of white parts with black outlines, with undo, clear, zoom and autosave.">
+<meta name="claude:search" content="A Japanese 3D coloring game for young children. Turn a toy-like 3D car with a finger, pick one of 16 colors and tap a part to fill it. It has 17 vehicles, from sports cars, a taxi and a fire engine to an airplane and a ship, each split into dozens of white parts with black outlines, with undo, clear, zoom and autosave.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2d313c">
 <meta name="robots" content="noindex">
@@ -29,16 +29,26 @@ svg{display:block}
 <div id="stage">
 
 <style>
-#pick{flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*4);padding:calc(var(--u)*4)}
-#pick h1{margin:0;font-size:calc(var(--u)*8);line-height:1.05}
-#cards{display:flex;gap:calc(var(--u)*4);width:100%;justify-content:center}
-#cards button{background:var(--paper);color:var(--ink);border-radius:calc(var(--u)*4);padding:calc(var(--u)*3);width:min(46%,calc(var(--u)*82));font-size:calc(var(--u)*5.5);box-shadow:0 calc(var(--u)*1.4) 0 #15171d}
-#cards button:active{transform:translateY(calc(var(--u)*1));box-shadow:0 calc(var(--u)*.4) 0 #15171d}
-#cards canvas{display:block;width:100%;height:auto;margin-bottom:calc(var(--u)*1);pointer-events:none}
+#pick{flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*3)}
+#pick h1{margin:0;font-size:calc(var(--u)*7);line-height:1.05}
+#row{display:flex;align-items:center;gap:calc(var(--u)*2.5);width:100%;justify-content:center;padding:0 calc(var(--u)*2)}
+#cards{display:grid;grid-template-columns:repeat(3,calc(var(--u)*40));grid-auto-rows:calc(var(--u)*36);gap:calc(var(--u)*3);height:calc(var(--u)*75)}
+#cards button{background:var(--paper);color:var(--ink);border-radius:calc(var(--u)*3);padding:calc(var(--u)*1.5);font-size:max(10px,calc(var(--u)*3.7));display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap;box-shadow:0 calc(var(--u)*1.1) 0 #15171d}
+#cards button:active,#cards .wait{transform:translateY(calc(var(--u)*.8));box-shadow:0 calc(var(--u)*.3) 0 #15171d}
+#cards img{display:block;width:calc(var(--u)*37);height:calc(var(--u)*24.5);margin-bottom:calc(var(--u)*1);pointer-events:none}
+.go{flex:none;width:calc(var(--u)*13);height:calc(var(--u)*26);border-radius:calc(var(--u)*3);background:var(--road2);display:grid;place-items:center}
+.go:disabled{opacity:.25}.go:active{background:#505667}
+.go svg{width:70%;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#dots{display:flex;gap:calc(var(--u)*2)}#dots i{width:calc(var(--u)*2.2);height:calc(var(--u)*2.2);border-radius:50%;background:#5b6172}#dots .on{background:#fff}
 </style>
 <section class="view on" id="pick">
-  <h1>くるまを えらぼう</h1>
-  <div id="cards"></div>
+  <h1>のりものを えらぼう</h1>
+  <div id="row">
+    <button class="go" id="prev" aria-label="まえの ページ"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+    <div id="cards"></div>
+    <button class="go" id="next" aria-label="つぎの ページ"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+  </div>
+  <div id="dots"></div>
 </section>
 
 <style>
@@ -86,8 +96,8 @@ svg{display:block}
 </div>
 
 <script src="three.min.js"></script>
-<script src="cars.js?v=2"></script>
-<script src="build.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="cars.js?v=3"></script>
+<script src="build.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

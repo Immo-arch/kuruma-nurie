@@ -48,9 +48,15 @@ catch (e) {
 }
 gl.outputColorSpace = T.LinearSRGBColorSpace; gl.setClearColor(0, 0);
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .5, 60), ray = new T.Raycaster();
-const HOME = {az: .72, el: .36, zoom: 1}, view = {...HOME};
-const built = {};
-const model = c => built[c.id] || (built[c.id] = buildCar(c, Math.min(4, gl.capabilities.getMaxAnisotropy())));
+const HOME = {az: .72, el: .33, zoom: 1}, view = {...HOME};
+/* 組み立てるのは開いた1台だけ。次を開くときに前の車のメモリを返す */
+let built = null;
+function model(c) {
+  if (built && built.id === c.id) return built.m;
+  if (built) { scene.clear(); built.m.dispose(); }
+  built = {id: c.id, m: buildCar(c, Math.min(4, gl.capabilities.getMaxAnisotropy()))};
+  return built.m;
+}
 let car = null, turned = false, W = 0, H = 0, queued = false;
 const undos = {};   // 車ごとに50回分
 
@@ -77,17 +83,31 @@ function layout() {
 }
 function show(id) { for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === id); }
 
-/* 車の一覧。今の塗り具合をそのまま見せる */
-$('cards').innerHTML = CARS.map(c => `<button data-car="${c.id}"><canvas width="560" height="370"></canvas>${c.name}</button>`).join('');
-function drawCards() {
-  gl.setPixelRatio(1); gl.setSize(560, 370, false);
-  for (const c of CARS) { colour(c); frame(c, {az: .72, el: .3, zoom: 1.04}, 560 / 370); const g = $('cards').querySelector(`[data-car=${c.id}] canvas`).getContext('2d'); g.clearRect(0, 0, 560, 370); g.drawImage($('gl'), 0, 0); }
+/* 車の一覧。1ページ6台。塗った車は最後に見た姿の小さな絵を保存しておいて見せる */
+const PIC = id => 'kuruma-nurie:pic:' + id, PER = 6, PAGES = Math.ceil(CARS.length / PER);
+let page = 0;
+const picOf = c => { try { if (Object.keys(save.paint[c.id] || {}).length) return localStorage.getItem(PIC(c.id)) || ''; } catch (e) {} return ''; };
+function snap(c) {
+  gl.setPixelRatio(1); gl.setSize(420, 278, false); colour(c); frame(c, {az: .72, el: .3, zoom: 1.04}, 420 / 278);
+  return $('gl').toDataURL('image/webp', .8);
 }
-function open(id) {
+function keepPic(c) { try { if (Object.keys(fillsOf(c)).length) localStorage.setItem(PIC(c.id), snap(c)); else localStorage.removeItem(PIC(c.id)); } catch (e) {} }
+function drawCards() {
+  $('cards').innerHTML = CARS.slice(page * PER, page * PER + PER).map(c => `<button data-car="${c.id}"><img alt="" src="${picOf(c) || `pic/${c.id}.webp`}">${c.name}</button>`).join('');
+  $('dots').innerHTML = Array.from({length: PAGES}, (_, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('');
+  $('prev').disabled = page === 0; $('next').disabled = page === PAGES - 1;
+}
+const flip = d => { page = Math.min(PAGES - 1, Math.max(0, page + d)); tone(400, 520, .1, 'triangle', .12); drawCards(); };
+$('prev').addEventListener('click', () => flip(-1)); $('next').addEventListener('click', () => flip(1));
+/* 一覧を横にすべらせてもページが変わる */
+let swipe = null, swiped = false;
+$('pick').addEventListener('pointerdown', e => { swipe = [e.clientX, e.clientY]; swiped = false; });
+$('pick').addEventListener('pointerup', e => { if (!swipe) return; const d = turned ? e.clientY - swipe[1] : e.clientX - swipe[0]; swipe = null; if (Math.abs(d) > 50) { swiped = true; flip(d < 0 ? 1 : -1); setTimeout(() => { swiped = false; }, 60); } });
+function openCar(id) {
   car = CARS.find(c => c.id === id); undos[id] = undos[id] || []; Object.assign(view, HOME); spin = null;
   show('paint'); $('hint').classList.toggle('off', save.turned); refresh(); layout();
 }
-$('cards').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (b) { tone(330, 660, .18, 'triangle'); open(b.dataset.car); } });
+$('cards').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (!b || swiped) return; tone(330, 660, .18, 'triangle'); b.classList.add('wait'); setTimeout(() => openCar(b.dataset.car), 40); });
 
 function refresh() {
   colour(car); redraw();
@@ -176,7 +196,7 @@ $('pots').addEventListener('pointerdown', e => { const b = e.target.closest('[da
 $('pots').addEventListener('keydown', e => { const b = e.target.closest('[data-c]'); if (b && /^( |Enter)$/.test(e.key)) pick(b); });
 
 /* ボタン */
-$('back').addEventListener('click', () => { car = null; drawCards(); tone(660, 330, .18, 'triangle'); show('pick'); });
+$('back').addEventListener('click', () => { keepPic(car); car = null; drawCards(); tone(660, 330, .18, 'triangle'); show('pick'); });
 $('undo').addEventListener('click', () => {
   const u = undos[car.id]; if (!u.length) return;
   save.paint[car.id] = u.pop(); store(); tone(600, 300, .15); refresh();
@@ -195,11 +215,14 @@ for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $('clear').addEv
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
 document.addEventListener('gesturestart', e => e.preventDefault());
-$('gl').addEventListener('webglcontextrestored', () => car ? refresh() : drawCards());
+$('gl').addEventListener('webglcontextrestored', () => { if (car) refresh(); });
 
-addEventListener('resize', layout); layout(); drawCards();
+addEventListener('resize', layout); layout();
+/* 前の版で塗った車の、小さな絵がまだないとき */
+for (const c of CARS) { try { if (Object.keys(save.paint[c.id] || {}).length && !localStorage.getItem(PIC(c.id))) keepPic(c); } catch (e) {} }
+drawCards();
 /* オフライン対応（公開ページでだけ働く） */
 if (location.protocol.startsWith('http') && window === window.top) try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 /* 動作テスト用 */
-window.nurie = {partAt, view, render, names: () => model(car).names.slice(1), size};
+window.nurie = {snap: id => snap(CARS.find(c => c.id === id)), open: openCar, partAt, view, render, names: () => model(car).names.slice(1), size};
 }

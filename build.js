@@ -1,13 +1,13 @@
 /* 車のデータから3Dモデルを組み立てる。
    色はパーツ番号ごとの表(pal)で持つので、塗るときは表の1マスを変えるだけで済む。 */
 {
-const T = THREE, INK = '#22252e', MAX = 84;
+const T = THREE, INK = '#22252e', MAX = 180;
 const VERT = `attribute float pid;varying float vP;varying vec2 vU;varying vec3 vN;varying vec3 vV;
 void main(){vP=pid;vU=uv;vN=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);vV=normalize(-m.xyz);gl_Position=projectionMatrix*m;}`;
 const FRAG = tex => `uniform vec3 pal[${MAX}];varying float vP;varying vec2 vU;varying vec3 vN;varying vec3 vV;
 ${tex ? 'uniform sampler2D ids;uniform sampler2D ink;' : ''}
 void main(){
-${tex ? 'int i=int(texture2D(ids,vU).r*85.+.5);if(i==0)discard;float k=texture2D(ink,vU).r;' : 'int i=int(vP+.5);float k=1.;'}
+${tex ? 'int i=int(texture2D(ids,vU).r*255.+.5);if(i==0)discard;float k=texture2D(ink,vU).r;' : 'int i=int(vP+.5);float k=1.;'}
 vec3 c=pal[i],n=normalize(vN);
 float d=smoothstep(-.4,.8,dot(n,normalize(vec3(-.35,.85,.45))));
 c*=mix(vec3(.7,.73,.81),vec3(1.03),d);
@@ -47,12 +47,14 @@ function stick(b, a, c, r) {
 const path = (b, pts, r, close) => pts.forEach((p, i) => { if (i || close) stick(b, pts.at(i - 1), p, r); });
 
 window.buildCar = function (car, aniso) {
+  const S = car.size / 4.75;
   const names = [null], idOf = n => { let i = names.indexOf(n); if (i < 0) i = names.push(n) - 1; return i; };
   const pal = {value: Array.from({length: MAX}, () => new T.Vector3(1, 1, 1))};
   const group = new T.Group(), paint = [], solid = bag(), dark = bag(), line = bag(), rim = bag();
 
   const kit = {
-    shell({loop, rows, top, sc, shapes, deco = {}, at, slope, line: lw, noBottom}) {
+    s: S,
+    shell({loop, rows, top, sc, shapes, deco = {}, at, slope, line: lw, noBottom, plain}) {
       const N = loop.length, P = loop.map(p => Array.from({length: rows + 1}, (_, j) => at(p, j / rows, top)));
       const V = a => new T.Vector3(...a);
       const norm = (i, j) => { const a = V(P[(i + 1) % N][j]).sub(V(P[(i + N - 1) % N][j])), c = V(P[i][Math.min(rows, j + 1)]).sub(V(P[i][Math.max(0, j - 1)])); return a.cross(c).normalize(); };
@@ -84,7 +86,7 @@ window.buildCar = function (car, aniso) {
         }
         for (const [n, d] of shapes[s]) {
           const p = new Path2D(d);
-          gi.fillStyle = `rgb(${n ? idOf(n) * 3 : 0},0,0)`; gi.fill(p);
+          gi.fillStyle = `rgb(${n ? idOf(n) : 0},0,0)`; gi.fill(p);
           gl.fillStyle = '#fff'; gl.fill(p); gl.lineWidth = lw * (n ? 1 : 2.4); gl.stroke(p);
         }
         if (deco[s]) { gl.lineWidth = lw * .8; gl.stroke(new Path2D(deco[s])); }
@@ -96,16 +98,17 @@ window.buildCar = function (car, aniso) {
       for (const [p, n, s, f] of tri) { b.p.push(...p); b.n.push(n.x, n.y, n.z); b.id.push(0); const q = px(s, f); uv.push(q[0] / W, 1 - q[1] / H); }
       const m = new T.Mesh(toGeo(b, uv), new T.ShaderMaterial({vertexShader: VERT, fragmentShader: FRAG(true), uniforms: {pal, ids: {value: t1}, ink: {value: t2}}}));
       const data = gi.getImageData(0, 0, ci.width, ci.height).data, w = ci.width, h = ci.height;
-      m.userData.pick = hit => Math.round(data[4 * (Math.min(h - 1, Math.floor((1 - hit.uv.y) * h)) * w + Math.min(w - 1, Math.floor(hit.uv.x * w)))] / 3);
+      m.userData.pick = hit => data[4 * (Math.min(h - 1, Math.floor((1 - hit.uv.y) * h)) * w + Math.min(w - 1, Math.floor(hit.uv.x * w)))];
       group.add(m); paint.push(m);
       hull(rim, b, lw * .7);
+      if (plain) return;
       path(line, P.map(r => r[rows]), lw * .5, true);
       if (!noBottom) for (let i = 0; i < N; i++) { const a = P[i][0], c = P[(i + 1) % N][0]; if (!/[RL]/.test(loop[i].side) || !gapAt(shapes, loop[i].side, (a[0] + c[0]) / 2, a[1])) stick(line, a, c, lw * .6); }
-      else path(line, P.map(r => r[0].map((v, i) => v + (i === 1 ? .035 : 0))), lw * .5, true);
+      else path(line, P.map(r => r[0].map((v, i) => v + (i === 1 ? .05 : 0))), lw * .5, true);
     },
     solid(name, geo, edges) {
-      const b = bag(); put(b, geo, idOf(name)); put(solid, geo, idOf(name)); hull(rim, b, .014);
-      if (edges) { const e = new T.EdgesGeometry(geo, 40).attributes.position.array; for (let i = 0; i < e.length; i += 6) stick(line, [...e.slice(i, i + 3)], [...e.slice(i + 3, i + 6)], .009); }
+      const b = bag(); put(b, geo, idOf(name)); put(solid, geo, idOf(name)); hull(rim, b, .014 * S);
+      if (edges) { const e = new T.EdgesGeometry(geo, 40).attributes.position.array; for (let i = 0; i < e.length; i += 6) stick(line, [...e.slice(i, i + 3)], [...e.slice(i + 3, i + 6)], .009 * S); }
     },
     dark: geo => put(dark, geo),
     well(x, y, r, z0, z1) {
@@ -126,7 +129,7 @@ window.buildCar = function (car, aniso) {
         path(line, pts.map(q => [x + q[0], y + q[1], z + h * g]), .008, true);
       };
       const at = (rad, t) => [rad * Math.cos(t), rad * Math.sin(t)], round = (rad, k = 20) => Array.from({length: k}, (_, i) => at(rad, i / k * 2 * Math.PI));
-      if (kind === 'star') { const q = []; for (let i = 0; i < 5; i++) { const t = i * Math.PI * .4 + Math.PI / 2; q.push(at(r * .92, t - .21), at(r * .92, t + .21), at(r * .42, t + Math.PI / 5)); } face('spoke', q, .025); face('cap', round(r * .3), .045); }
+      if (/^star/.test(kind)) { const q = [], n = +kind.slice(4) || 5; for (let i = 0; i < n; i++) { const t = i * Math.PI * 2 / n + Math.PI / 2, w2 = 1.05 / n; q.push(at(r * .92, t - w2), at(r * .92, t + w2), at(r * (n > 6 ? .5 : .42), t + Math.PI / n)); } face('spoke', q, .025); face('cap', round(r * .3), .045); }
       else { face('cap', round(r * .5), .05); for (let i = 0; i < 8; i++) { const c = at(r * .76, i * Math.PI / 4); put(dark, new T.CylinderGeometry(.018, .018, .03, 8).rotateX(Math.PI / 2).translate(x + c[0], y + c[1], z + .01 * g)); } }
     },
   };
@@ -142,9 +145,11 @@ window.buildCar = function (car, aniso) {
   group.add(sm, dm, new T.Mesh(toGeo(line), flat(T.FrontSide)), new T.Mesh(toGeo(rim), flat(T.BackSide)));
   /* 足もとの影 */
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 10, 64, 64, 64);
-  q.addColorStop(0, 'rgba(40,48,70,.5)'); q.addColorStop(.6, 'rgba(40,48,70,.28)'); q.addColorStop(1, 'rgba(40,48,70,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
-  const sh = new T.Mesh(new T.PlaneGeometry(info.size * 1.22, info.size * .62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({map: new T.CanvasTexture(c), transparent: true, depthWrite: false}));
+  const tint = info.water ? '40,130,215' : '40,48,70'; q.addColorStop(0, `rgba(${tint},.5)`); q.addColorStop(.6, `rgba(${tint},.28)`); q.addColorStop(1, `rgba(${tint},0)`); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
+  const sh = new T.Mesh(new T.PlaneGeometry(car.size * 1.22, car.size * .62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({map: new T.CanvasTexture(c), transparent: true, depthWrite: false}));
   sh.position.y = .002; group.add(sh);
-  return {group, names, pal: pal.value, targets: [...paint, sm, dm], ...info};
+  return {group, names, pal: pal.value, targets: [...paint, sm, dm], size: car.size, ...info,
+    /* 使い終わったらメモリを返す */
+    dispose() { group.traverse(o => { if (!o.geometry) return; o.geometry.dispose(); const m = o.material; for (const t of [m.map, m.uniforms?.ids?.value, m.uniforms?.ink?.value]) if (t) { t.dispose(); t.image.width = t.image.height = 0; } m.dispose(); }); }};
 };
 }
