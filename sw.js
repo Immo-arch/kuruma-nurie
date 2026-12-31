@@ -1,8 +1,9 @@
+// 更新するときは、ここと index.html の版番号(v=)と BOX の数字をそろえて上げる
 // ネットがあれば最新版、なければ保存済みの版で遊ぶ。ほかのゲームと混ざらないよう専用の名前を使う
-const BOX = 'kuruma-nurie-1', HOME = new URL('./', self.location).href;
-const FILES = ['./', 'app.js', 'build.js', 'cars.js', 'three.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const BOX = 'kuruma-nurie-2', HOME = new URL('./', self.location).href;
+const FILES = ['./', 'app.js?v=2', 'build.js?v=2', 'cars.js?v=2', 'three.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(BOX).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('kuruma-nurie-') && n !== BOX).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const q = e.request;
   if (q.method !== 'GET' || !q.url.startsWith(HOME)) return;
